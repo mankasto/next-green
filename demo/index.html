@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live SUMO: who gets the next green?</title>
+<style>
+  :root { --text: #1f2933; --muted: #52606d; --accent: #2f9e5f; --bad: #c0392b; --line: #d9dee4; --card: #ffffff; --bg: #f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Avenir Next", "Helvetica Neue", Arial, sans-serif; color: var(--text); background: var(--bg); }
+  header { display: flex; align-items: flex-end; justify-content: space-between; padding: 14px 24px 6px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 650; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .clock { text-align: right; }
+  .clock b { font-size: 28px; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 6px 24px 10px; padding: 10px 14px;
+              background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; }
+  select, input { font: inherit; font-size: 14px; color: var(--text); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+  input[type=number] { width: 72px; }
+  button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: white; color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: white; font-weight: 600; }
+  .speeds button { padding: 6px 9px; }
+  .speeds button.on { background: var(--text); color: white; border-color: var(--text); }
+  .group { display: flex; gap: 6px; align-items: center; }
+  .status { margin-left: auto; color: var(--muted); font-size: 13px; min-height: 18px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 24px 10px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; }
+  .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px 12px; margin-bottom: 8px; }
+  .panel-head > div:first-child { flex: 1 1 200px; min-width: 0; }
+  .panel-body { display: grid; grid-template-columns: auto 190px; gap: 12px; align-items: start; justify-content: center; }
+  .side { display: flex; flex-direction: column; gap: 8px; }
+  .running { font-size: 17px; font-weight: 650; }
+  .running small { font-size: 13px; font-weight: 500; color: #b7791f; }
+  .now-green { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .choose { display: flex; gap: 8px; }
+  canvas { display: block; border-radius: 8px; aspect-ratio: 1;
+           width: min(calc(50vw - 24px - 8px - 26px - 202px), calc(100vh - 270px)); min-width: 260px; }
+  .tiles { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (max-width: 1150px) {
+    .panel-body { grid-template-columns: 1fr; }
+    canvas { width: 100%; }
+    .tiles { grid-template-columns: repeat(3, 1fr); }
+  }
+  .tile { background: var(--bg); border-radius: 8px; padding: 6px 9px; }
+  .tile span { display: block; font-size: 11.5px; color: var(--muted); }
+  .tile b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .tile b.best { color: var(--accent); } .tile b.worst { color: var(--bad); }
+  .greens { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12.5px; align-items: center; }
+  .greens div { background: var(--bg); border-radius: 6px; padding: 4px 6px; text-align: center; font-variant-numeric: tabular-nums; }
+  .greens div.current { background: #e2f4e7; font-weight: 650; }
+  .greens .label { background: none; color: var(--muted); text-align: left; padding-left: 0; grid-column: 1 / -1; }
+  footer { display: flex; gap: 28px; align-items: center; padding: 0 24px 14px; color: var(--muted); font-size: 12.5px; }
+  .legend { display: flex; align-items: center; gap: 8px; }
+  .legend .bar { width: 180px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #2f9e5f, #f0b429, #e4572e, #9b1b1f); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Who gets the next green? Live SUMO simulation</h1>
+    <div class="sub">Both panels get exactly the same arriving cars; only the signal controller differs. Everything is computed as you watch.</div>
+  </div>
+  <div class="clock"><b id="clock">–</b><div class="sub" id="clock-note"></div></div>
+</header>
+
+<div class="controls">
+  <label>Demand pattern
+    <select id="pattern">
+      <option value="S1">S1 balanced</option>
+      <option value="S2">S2 unbalanced</option>
+      <option value="S3">S3 reverses at minute 30</option>
+    </select></label>
+  <label title="Multiplies every arrival rate. ×1.0, ×1.3 and ×1.5 are the project's levels; any other value is generated on the spot with the project's demand code">Demand ×
+    <input id="demand" type="number" min="0.1" max="3" step="0.1"></label>
+  <label>Traffic sample (seed) <select id="seed"></select></label>
+  <label>Start at minute <input id="start" type="number" min="0" max="59" step="1"></label>
+  <button id="run" class="primary" title="Run the same settings again from the start minute">Restart</button>
+  <button id="pause">Pause</button>
+  <div class="group speeds" id="speeds"><span class="sub">Speed</span></div>
+  <div class="status" id="status"></div>
+</div>
+
+<main id="panels"></main>
+
+<footer>
+  <div class="legend">Car colour: time stopped so far <span>0</span><div class="bar"></div><span>3 min or more</span></div>
+  <div>Changing a setting restarts both panels from the start minute with the same cars. Hour figures use the cars that entered in minutes 0 to 60 and have already left.</div>
+</footer>
+
+<script>
+const SPEEDS = [1, 5, 10, 20, 30];
+const STAGE_TEXT = { P1: "P1 north–south left", P2: "P2 north–south through/right", P3: "P3 east–west left",
+                     P4: "P4 east–west through/right", yellow: "yellow", all_red: "all red" };
+const COLOURS = { grass: "#dfe6d5", asphalt: "#555b63", marking: "#f2f2ec", centre: "#eec13f",
+                  lamp: { g: "#34c759", y: "#ffcc00", r: "#ff3b30", o: "#777" } };
+const WAIT_STOPS = [[0, [47, 158, 95]], [1 / 3, [240, 180, 41]], [2 / 3, [228, 87, 46]], [1, [155, 27, 31]]];
+const WAIT_MAX_S = 180;
+const CAR_LENGTH_M = 4.6, CAR_WIDTH_M = 1.8;
+
+let options = null, setup = null, speed = 10, paused = false;
+let latest = [null, null], previous = [null, null], frameArrival = 0, frameSpan = 0.05;
+const $ = id => document.getElementById(id);
+
+// ---------- controls ----------
+function panelControls(index, controllers) {
+  const panel = document.createElement("section");
+  panel.className = "panel";
+  panel.innerHTML = `
+    <div class="panel-head">
+      <div><div class="running" id="running${index}">–</div><div class="now-green" id="green${index}"></div></div>
+      <div class="choose">
+        <label>Controller <select id="controller${index}">${Object.entries(controllers)
+          .map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+        <label>β <input id="beta${index}" type="number" min="0" max="10" step="0.5"></label>
+      </div>
+    </div>
+    <div class="panel-body">
+      <canvas id="canvas${index}"></canvas>
+      <div class="side">
+        <div class="tiles">
+          <div class="tile"><span>Longest wait now</span><b id="longest${index}">–</b></div>
+          <div class="tile"><span>Worst-movement p95 so far (hour)</span><b id="p95${index}">–</b></div>
+          <div class="tile"><span>Mean stopped wait so far (hour)</span><b id="mean${index}">–</b></div>
+        </div>
+        <div class="greens" id="greens${index}"></div>
+      </div>
+    </div>`;
+  $("panels").appendChild(panel);
+  $(`controller${index}`).addEventListener("change", () => { syncBeta(index); settingsChanged(); });
+  $(`beta${index}`).addEventListener("input", settingsChanged);
+}
+
+function syncBeta(index) {
+  const awpf = $(`controller${index}`).value.startsWith("awpf");
+  $(`beta${index}`).disabled = !awpf;
+}
+
+function fillSeeds() {
+  $("seed").innerHTML = options.seeds.map(s => `<option value="${s}">${s}</option>`).join("");
+}
+
+const clamp = (value, low, high, fallback) => Number.isFinite(value) ? Math.min(Math.max(value, low), high) : fallback;
+function readSettings() {
+  // the same ranges the server applies, so the titles compare like with like
+  const [low, high] = options.demand_range;
+  return { pattern: $("pattern").value, demand: Math.round(clamp(parseFloat($("demand").value), low, high, 1) * 100) / 100,
+           seed: Number($("seed").value), start_minute: clamp(parseFloat($("start").value), 0, 59, 0),
+           panels: [0, 1].map(i => ({ controller: $(`controller${i}`).value, beta: Math.max(Number($(`beta${i}`).value) || 0, 0) })) };
+}
+
+function writeSettings(s) {
+  $("pattern").value = s.pattern; $("demand").value = s.demand; $("seed").value = s.seed;
+  $("start").value = s.start_minute;
+  s.panels.forEach((p, i) => { $(`controller${i}`).value = p.controller; $(`beta${i}`).value = p.beta; syncBeta(i); });
+}
+
+// Any change restarts the simulation shortly after the last edit, so the panels always show the settings.
+// `asked` is what this page last asked to run and has not seen start yet; otherwise the form follows
+// whatever runs (after a reload during a start, or a change made from another window).
+let restartTimer = null, asked = null, failed = false;
+function settingsChanged() {
+  failed = false;
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(() => { restartTimer = null; runNow(); }, 700);
+  showPanelTitles();
+}
+function runNow() {
+  failed = false; paused = false; $("pause").textContent = "Pause";
+  asked = readSettings();
+  post({ action: "run", settings: asked });
+  showPanelTitles();
+}
+function showPanelTitles() {
+  // the title names what is running; while a change is starting it names the new settings and says so
+  const form = readSettings(), running = setup ? normalise(setup.settings) : null;
+  const starting = !running || JSON.stringify(form) !== JSON.stringify(running);
+  form.panels.forEach((p, i) => {
+    $(`running${i}`).innerHTML = controllerName(p) + (!starting ? "" : failed ? " <small>could not start</small>" : " <small>starting…</small>");
+  });
+}
+const normalise = s => ({ pattern: s.pattern, demand: Number(s.demand), seed: Number(s.seed), start_minute: Number(s.start_minute),
+                          panels: s.panels.map(p => ({ controller: p.controller, beta: Number(p.beta) })) });
+
+function post(body) {
+  return fetch("/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+function controllerName(panel) {
+  const name = options.controllers[panel.controller];
+  return panel.controller.startsWith("awpf") ? `${name}, β = ${Number(panel.beta)}` : name;
+}
+
+// ---------- drawing ----------
+function waitColour(stopped) {
+  const f = Math.min(Math.max(stopped / WAIT_MAX_S, 0), 1);
+  for (let i = 1; i < WAIT_STOPS.length; i++) {
+    const [f1, c1] = WAIT_STOPS[i];
+    if (f <= f1) {
+      const [f0, c0] = WAIT_STOPS[i - 1], u = (f - f0) / (f1 - f0);
+      return c0.map((v, k) => Math.round(v + (c1[k] - v) * u));
+    }
+  }
+  return WAIT_STOPS[WAIT_STOPS.length - 1][1];
+}
+
+function laneSignal(state) {
+  // signal character per lane: first controlled link that starts on the lane
+  const result = {};
+  setup.geometry.link_lanes.forEach((lane, i) => { if (lane && !(lane in result)) result[lane] = state[i]; });
+  return result;
+}
+
+function edgeLine(shape, offset) {
+  const [a, b] = [shape[shape.length - 2], shape[shape.length - 1]];
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+  const nx = -dy / n * offset, ny = dx / n * offset;   // left of the driving direction
+  return shape.map(([x, y]) => [x + nx, y + ny]);
+}
+
+function draw(index, now) {
+  const canvas = $(`canvas${index}`), frame = latest[index];
+  const size = canvas.clientWidth * devicePixelRatio;
+  if (canvas.width !== size) { canvas.width = size; canvas.height = size; }
+  const ctx = canvas.getContext("2d"), half = setup.geometry.view_half_m, s = size / (2 * half);
+  const px = ([x, y]) => [(x + half) * s, (half - y) * s];
+  ctx.fillStyle = COLOURS.grass; ctx.fillRect(0, 0, size, size);
+
+  const polyline = (pts, width, colour, dash = []) => {
+    ctx.beginPath(); pts.forEach((p, i) => { const [x, y] = px(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.lineWidth = width; ctx.strokeStyle = colour; ctx.setLineDash(dash); ctx.lineCap = "butt"; ctx.stroke(); ctx.setLineDash([]);
+  };
+  const lanes = setup.geometry.lanes;
+  lanes.forEach(l => polyline(l.shape, l.width * s + 1, COLOURS.asphalt));
+  ctx.beginPath(); setup.geometry.junction.forEach((p, i) => { const [x, y] = px(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.closePath(); ctx.fillStyle = COLOURS.asphalt; ctx.fill();
+  lanes.forEach(l => {
+    const index_ = Number(l.id.split("_").pop()), w = l.width;
+    if (index_ === 2) polyline(edgeLine(l.shape, w / 2), 0.25 * s, COLOURS.centre);
+    else polyline(edgeLine(l.shape, w / 2), 0.15 * s, COLOURS.marking, [3 * s, 4 * s]);
+    if (index_ === 0) polyline(edgeLine(l.shape, -w / 2), 0.15 * s, COLOURS.marking);
+  });
+  if (!frame) return;
+
+  // stop lines coloured by each lane's signal
+  const signal = laneSignal(frame.state);
+  lanes.filter(l => l.id.includes("_in_")).forEach(l => {
+    const end = l.shape[l.shape.length - 1], before = l.shape[l.shape.length - 2];
+    const dx = end[0] - before[0], dy = end[1] - before[1], n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
+    const bar = [[end[0] - ux * 0.5 - uy * l.width / 2, end[1] - uy * 0.5 + ux * l.width / 2],
+                 [end[0] - ux * 0.5 + uy * l.width / 2, end[1] - uy * 0.5 - ux * l.width / 2]];
+    polyline(bar, 1.0 * s, COLOURS.lamp[(signal[l.id] || "r").toLowerCase()] || COLOURS.lamp.r);
+  });
+
+  // cars, moved smoothly from the previous step to this one
+  const alpha = Math.min(1, (now - frameArrival) / 1000 / frameSpan);
+  const before = new Map((previous[index] ? previous[index].cars : []).map(c => [c[0], c]));
+  for (const [id, x, y, angle, stopped] of frame.cars) {
+    const old = before.get(id);
+    let cx = x, cy = y, a = angle;
+    if (old) {
+      cx = old[1] + (x - old[1]) * alpha; cy = old[2] + (y - old[2]) * alpha;
+      let da = ((angle - old[3] + 540) % 360) - 180; a = old[3] + da * alpha;
+    }
+    const [X, Y] = px([cx, cy]), [r, g, b] = waitColour(stopped);
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(a * Math.PI / 180);
+    ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.strokeStyle = `rgb(${r * 0.55},${g * 0.55},${b * 0.55})`;
+    ctx.lineWidth = Math.max(1, 0.12 * s);
+    ctx.beginPath(); ctx.roundRect(-CAR_WIDTH_M / 2 * s, 0, CAR_WIDTH_M * s, CAR_LENGTH_M * s, 0.5 * s);
+    ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+
+  // queued cars beyond the view
+  ctx.font = `600 ${Math.round(12 * devicePixelRatio)}px -apple-system, Arial`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const [arm, count] of Object.entries(frame.hidden)) {
+    if (!count) continue;
+    const lane = lanes.find(l => l.id === `${arm}_in_1`); if (!lane) continue;
+    const end = lane.shape[lane.shape.length - 1], start = lane.shape[0];
+    // walk back from the stop line along the lane to the edge of the view
+    const dx = start[0] - end[0], dy = start[1] - end[1], n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
+    const axis = Math.abs(ux) > Math.abs(uy) ? 0 : 1, u = axis ? uy : ux;
+    const k = ((half - 7) * Math.sign(u) - end[axis]) / u;
+    const text = `+${count} queued`, w = ctx.measureText(text).width + 14 * devicePixelRatio;
+    const [rawX, rawY] = px([end[0] + ux * k, end[1] + uy * k]), margin = 4 * devicePixelRatio;
+    const X = Math.min(Math.max(rawX, w / 2 + margin), size - w / 2 - margin);
+    const Y = Math.min(Math.max(rawY, 11 * devicePixelRatio + margin), size - 11 * devicePixelRatio - margin);
+    ctx.fillStyle = "rgba(31,41,51,0.82)"; ctx.beginPath();
+    ctx.roundRect(X - w / 2, Y - 11 * devicePixelRatio, w, 22 * devicePixelRatio, 11 * devicePixelRatio); ctx.fill();
+    ctx.fillStyle = "white"; ctx.fillText(text, X, Y);
+  }
+}
+
+// ---------- numbers ----------
+function waitText(seconds) {
+  if (seconds == null) return "–";
+  const m = Math.floor(seconds / 60), s = Math.round(seconds % 60);
+  return m ? `${m} min ${s} s` : `${s} s`;
+}
+
+function rank(ids, values, tie) {
+  const [a, b] = values;
+  ids.forEach(id => $(id).className = "");
+  if (a == null || b == null || Math.abs(a - b) <= tie * Math.min(a, b)) return;
+  $(ids[a < b ? 0 : 1]).className = "best"; $(ids[a < b ? 1 : 0]).className = "worst";
+}
+
+function showNumbers() {
+  const frames = latest;
+  if (!frames[0]) return;
+  const t = frames[0].t, minutes = (t - setup.measure_start_s) / 60;
+  $("clock").textContent = minutes < 0 ? "Warm-up" : `Minute ${String(Math.floor(minutes)).padStart(2, "0")}:${String(Math.floor((t - setup.measure_start_s) % 60)).padStart(2, "0")}`;
+  const swapped = setup.settings.pattern === "S3" && minutes >= 30, ended = frames.every(f => f.done);
+  $("clock-note").textContent = (ended ? "run finished" : `${speed}× real time${paused ? ", paused" : ""}`)
+    + `; demand ×${setup.settings.demand}` + (setup.flow_ratio >= 1 ? " (above capacity)" : "")
+    + (setup.settings.pattern === "S3" ? (swapped ? "; flows swapped at minute 30" : "; flows swap at minute 30") : "");
+  frames.forEach((f, i) => {
+    $(`longest${i}`).textContent = waitText(f.longest);
+    $(`p95${i}`).textContent = f.p95 == null ? "–" : `${Math.round(f.p95)} s`;
+    $(`mean${i}`).textContent = f.mean == null ? "–" : `${f.mean.toFixed(1)} s`;
+    $(`green${i}`).textContent = `Now: ${STAGE_TEXT[f.stage] || f.stage}`;
+    const cells = ["P1", "P2", "P3", "P4"].map(p => `<div class="${f.stage === p ? "current" : ""}">${p} ${f.greens[p] != null ? f.greens[p].toFixed(1) + " s" : "–"}</div>`);
+    $(`greens${i}`).innerHTML = setup.settings.panels[i].controller === "actuated"
+      ? `<div class="label">Greens are extended by SUMO's gap logic</div>` : `<div class="label">Greens this cycle</div>${cells.join("")}`;
+  });
+  rank(["longest0", "longest1"], frames.map(f => f.longest), 0.15);
+  rank(["p950", "p951"], frames.map(f => f.p95), 0.05);
+  rank(["mean0", "mean1"], frames.map(f => f.mean), 0.05);
+}
+
+function animate(now) {
+  if (setup) { draw(0, now); draw(1, now); }
+  requestAnimationFrame(animate);
+}
+
+// ---------- events from the simulation ----------
+function listen() {
+  const events = new EventSource("/events");
+  events.onmessage = e => {
+    const message = JSON.parse(e.data);
+    if (message.type === "status") {
+      $("status").textContent = message.text;
+      if (message.error) { failed = true; asked = null; showPanelTitles(); }
+    }
+    if (message.type === "setup") {
+      setup = message; previous = [null, null]; latest = [null, null]; failed = false;
+      const same = (a, b) => JSON.stringify(normalise(a)) === JSON.stringify(normalise(b));
+      if (asked && same(asked, message.settings)) asked = null;
+      if (!asked && !restartTimer) writeSettings(message.settings);
+      showPanelTitles();
+    }
+    if (message.type === "state") {
+      speed = message.speed; paused = message.paused; paintSpeeds();
+      $("pause").textContent = paused ? "Resume" : "Pause";
+      if (latest[0]) showNumbers();
+    }
+    if (message.type === "frame") {
+      const step = latest[0] ? message.frames[0].t - latest[0].t : 0;
+      previous = latest; latest = message.frames; frameArrival = performance.now();
+      frameSpan = step > 0 ? step / message.speed : 0.05;
+      showNumbers();
+    }
+  };
+}
+
+async function start() {
+  options = await (await fetch("/options")).json();
+  [0, 1].forEach(i => panelControls(i, options.controllers));
+  SPEEDS.forEach(v => {
+    const b = document.createElement("button"); b.textContent = `${v}×`;
+    b.onclick = () => { speed = v; post({ action: "speed", value: v }); paintSpeeds(); };
+    $("speeds").appendChild(b);
+  });
+  speed = options.defaults.speed; paintSpeeds();
+  fillSeeds(); writeSettings(options.defaults);
+  $("pattern").addEventListener("change", settingsChanged);
+  $("demand").addEventListener("input", settingsChanged);
+  $("demand").addEventListener("change", () => { $("demand").value = readSettings().demand; });
+  $("start").addEventListener("change", () => { $("start").value = readSettings().start_minute; });
+  $("seed").addEventListener("change", settingsChanged);
+  $("start").addEventListener("input", settingsChanged);
+  $("run").onclick = () => { clearTimeout(restartTimer); restartTimer = null; runNow(); };
+  $("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Resume" : "Pause"; post({ action: paused ? "pause" : "resume" }); };
+  listen();
+  requestAnimationFrame(animate);
+}
+function paintSpeeds() { [...$("speeds").querySelectorAll("button")].forEach(b => b.classList.toggle("on", b.textContent === `${speed}×`)); }
+start();
+</script>
+</body>
+</html>

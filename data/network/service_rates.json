@@ -1,0 +1,27 @@
+{
+  "service_rate_veh_per_s": {
+    "0": 0.5948,
+    "1": 0.6452,
+    "2": 0.5882
+  },
+  "saturation_flow_veh_per_h": {
+    "TR": 2141,
+    "T": 2323,
+    "L": 2118
+  },
+  "mean_headway_s_per_lane": {
+    "N_TR": 1.575,
+    "N_T": 1.55,
+    "N_L": 1.7,
+    "E_TR": 1.8,
+    "E_T": 1.55,
+    "E_L": 1.7,
+    "S_TR": 1.775,
+    "S_T": 1.55,
+    "S_L": 1.7,
+    "W_TR": 1.575,
+    "W_T": 1.55,
+    "W_L": 1.7
+  },
+  "method": "queue of 25, headways of vehicles 5-25, TR lane right-turn share 0.25, seed 100"
+}

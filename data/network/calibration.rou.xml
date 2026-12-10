@@ -1,0 +1,28 @@
+<routes>
+  <vType id="car" length="5" minGap="2.5" accel="2.6" decel="4.5" sigma="0" tau="1.0" speedFactor="1" speedDev="0" lcStrategic="-1" lcCooperative="0" lcSpeedGain="0" lcKeepRight="0"/>
+  <vehicle id="q0" type="car" depart="0.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q1" type="car" depart="2.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q2" type="car" depart="4.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q3" type="car" depart="6.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q4" type="car" depart="8.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q5" type="car" depart="10.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q6" type="car" depart="12.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q7" type="car" depart="14.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q8" type="car" depart="16.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q9" type="car" depart="18.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q10" type="car" depart="20.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q11" type="car" depart="22.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q12" type="car" depart="24.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q13" type="car" depart="26.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q14" type="car" depart="28.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q15" type="car" depart="30.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q16" type="car" depart="32.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q17" type="car" depart="34.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q18" type="car" depart="36.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q19" type="car" depart="38.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q20" type="car" depart="40.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q21" type="car" depart="42.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q22" type="car" depart="44.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q23" type="car" depart="46.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+  <vehicle id="q24" type="car" depart="48.0" departLane="2" departSpeed="max"><route edges="W_in N_out"/></vehicle>
+</routes>

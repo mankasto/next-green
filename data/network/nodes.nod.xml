@@ -1,0 +1,11 @@
+<nodes>
+  <node id="C" x="0" y="0" type="traffic_light"/>
+  <node id="Na" x="0.0" y="1000.0" type="priority"/>
+  <node id="Nx" x="0.0" y="200.0" type="priority"/>
+  <node id="Ea" x="1000.0" y="0.0" type="priority"/>
+  <node id="Ex" x="200.0" y="0.0" type="priority"/>
+  <node id="Sa" x="0.0" y="-1000.0" type="priority"/>
+  <node id="Sx" x="0.0" y="-200.0" type="priority"/>
+  <node id="Wa" x="-1000.0" y="0.0" type="priority"/>
+  <node id="Wx" x="-200.0" y="0.0" type="priority"/>
+</nodes>
