@@ -1,14 +1,15 @@
 """Rebuild every raw log from scratch: network, demand, calibration, Python queue check, all SUMO runs.
 
 Steps (each is also a script of its own):
-1. build_network.py  intersection network, signal conflict check, signal and actuated programs
-2. demand.py         paired Poisson demand files (data/demand/)
-3. calibrate.py      saturation-discharge test -> data/network/service_rates.json
-4. check_queue.py    hand calculation and point-queue model -> logs/point_queue.csv
-5. run_all.py        the 600 SUMO runs, group by group -> results/runs/
-6. export_logs.py    raw CSV logs -> logs/
+1. build_network.py         intersection network, signal conflict check, signal and actuated programs
+2. demand.py                paired Poisson demand files (data/demand/)
+3. calibrate.py             saturation-discharge test -> data/network/service_rates.json
+4. check_queue.py           hand calculation and point-queue model -> logs/point_queue.csv
+5. run_all.py               the 720 SUMO runs, group by group -> results/runs/
+6. export_logs.py           raw CSV logs -> logs/
+7. check_queue.py --replay  point-queue model playing the Round 1 SUMO greens -> logs/point_queue_replay.csv
 
-Takes about 30 min with 2 workers (each SUMO run takes 4-6 s).
+Takes about 35 min with 2 workers (each SUMO run takes 4-6 s).
 Usage: python src/make_logs.py --workers 2
 """
 import argparse
@@ -39,6 +40,7 @@ def main():
     for group in GROUPS:
         step("run_all.py", "--group", group, "--workers", str(args.workers))
     step("export_logs.py")
+    step("check_queue.py", "--replay")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,14 @@
+parameter,value,unit,source
+"Service rate μ (TR, T, L lanes)","0.5948, 0.6452, 0.5882",veh/s,SUMO standing-queue test (src/calibrate.py)
+Waiting scale τ,60,s,chosen
+Waiting weight β,"0, 1, 2",-,chosen; varied in Section 9
+Arrival-rate window,120,s,chosen
+"Cycle C (demand x1.0, x1.3, x1.5)","80, 102, 120",s,"Webster rule, bounded to 80-120 s"
+"Yellow, all-red; lost time per cycle L","3, 2; 20",s,chosen
+Minimum green (P1-P4),"8, 12, 8, 12",s,chosen
+Maximum green (P1-P4),"40, 60, 40, 60",s,chosen
+Green grid; simulation step,0.5; 0.5,s,chosen
+Stopped-speed threshold,0.1,m/s,chosen
+"Vehicle length, minimum gap","5, 2.5",m,SUMO default
+"Maximum acceleration, deceleration","2.6, 4.5",m/s²,SUMO default
+Driver reaction time; random dawdling σ,1; 0,s; -,SUMO default; chosen (deterministic drivers)

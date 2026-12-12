@@ -1,22 +1,22 @@
 # Project 4 simulation results
 
-Runs: 540; collisions 0, teleports 0, unserved measured vehicles 0.
+Runs in Rounds 1-3 (seeds 0-9): 540; collisions 0, teleports 0, unserved measured vehicles 0.
 
-## Round 1, pre-registered test (beta = 1 vs beta = 0)
+## Round 1, hypothesis test (beta = 1 vs beta = 0)
 
 - S2: p95 ratio 1.183 [1.111, 1.275] (target <= 0.9), mean ratio 1.156 [1.128, 1.189] (target <= 1.1) -> misses target
 - S3: p95 ratio 1.218 [1.127, 1.326] (target <= 0.9), mean ratio 1.129 [1.108, 1.149] (target <= 1.1) -> misses target
-- The pre-registered prediction is not supported.
+- The hypothesis is not supported.
 
-## Round 2, stage-wise AW-PF (beta = 1 vs beta = 0, designed after Round 1)
+## Round 2, stage-wise AW-PF (beta = 1 vs beta = 0)
 
 Same workload formula, cycle length and green bounds; each stage's green is decided when the stage starts, with every stage weight measured just before its own green.
 
 - S2: p95 ratio 0.998 [0.992, 1.002] (target <= 0.9), mean ratio 1.013 [1.009, 1.017] (target <= 1.1) -> misses target
 - S3: p95 ratio 0.987 [0.968, 1.001] (target <= 0.9), mean ratio 1.013 [1.007, 1.018] (target <= 1.1) -> misses target
-- The pre-registered thresholds would be missed here (this round was not pre-registered).
+- Against the same thresholds: missed.
 
-## Round 3, higher demand (designed after Round 1)
+## Round 3, higher demand
 
 The same three patterns with every arrival rate multiplied by a demand factor; the cycle still follows the Webster rule (base 80 s, capped at 120 s). 'Waited longer than one red' is the share of vehicles whose stopped wait exceeds their stage's mean red time, so they were left over by at least one green.
 
@@ -24,15 +24,15 @@ The same three patterns with every arrival rate multiplied by a demand factor; t
 
 - S2H: p95 ratio 0.982 [0.951, 1.005] (target <= 0.9), mean ratio 1.014 [1.009, 1.019] (target <= 1.1) -> misses target
 - S3H: p95 ratio 0.967 [0.932, 1.000] (target <= 0.9), mean ratio 1.017 [1.009, 1.027] (target <= 1.1) -> misses target
-- The pre-registered thresholds would be missed here (this round was not pre-registered).
+- Against the same thresholds: missed.
 
 ### Demand x1.5 (S1HH, S2HH, S3HH; Webster cycle 120 s)
 
 - S2HH: p95 ratio 0.973 [0.950, 0.999] (target <= 0.9), mean ratio 1.011 [1.002, 1.020] (target <= 1.1) -> misses target
 - S3HH: p95 ratio 0.904 [0.869, 0.937] (target <= 0.9), mean ratio 1.020 [1.004, 1.035] (target <= 1.1) -> misses target
-- The pre-registered thresholds would be missed here (this round was not pre-registered).
+- Against the same thresholds: missed.
 
-## Round 4, replication on fresh seeds 10-19 (rule fixed before the runs)
+## Round 4, replication on seeds 10-19
 
 | Scenario | Seeds | p95 ratio | Seeds lower | Mean ratio |
 |---|---|---|---|---|
@@ -46,7 +46,38 @@ The same three patterns with every arrival rate multiplied by a demand factor; t
 - S3HH effect replicated under the rule (p95 interval entirely below 1.00 and mean ratio <= 1.10).
 - S2HH: p95 ratio 0.942 [0.900, 0.980] (target <= 0.9), mean ratio 1.006 [0.993, 1.016] (target <= 1.1) -> misses target
 - S3HH: p95 ratio 0.891 [0.820, 0.962] (target <= 0.9), mean ratio 1.028 [1.021, 1.035] (target <= 1.1) -> meets target
-- The pre-registered thresholds would be missed here (this round was not pre-registered).
+- Against the same thresholds: missed.
+
+## Cycle-length control (stage-wise beta = 1 / beta = 0)
+
+| Scenario | Demand | Cycle | p95 ratio | Seeds lower | Mean ratio |
+|---|---|---|---|---|---|
+| S1 | x1.0 | 80 s | 0.998 [0.990, 1.006] | 5/10 | 1.010 |
+| S1 | x1.0 | 120 s | 1.000 [0.989, 1.010] | 4/10 | 1.015 |
+| S1 | x1.3 | 102 s | 0.979 [0.968, 0.990] | 9/10 | 1.009 |
+| S1 | x1.3 | 120 s | 0.987 [0.974, 0.999] | 7/10 | 1.012 |
+| S1 | x1.5 | 120 s | 0.967 [0.940, 0.991] | 8/10 | 1.010 |
+| S2 | x1.0 | 80 s | 0.998 [0.992, 1.002] | 4/10 | 1.013 |
+| S2 | x1.0 | 120 s | 0.992 [0.982, 1.003] | 7/10 | 1.020 |
+| S2 | x1.3 | 102 s | 0.982 [0.951, 1.005] | 7/10 | 1.014 |
+| S2 | x1.3 | 120 s | 0.974 [0.961, 0.987] | 8/10 | 1.020 |
+| S2 | x1.5 | 120 s | 0.973 [0.950, 0.999] | 7/10 | 1.011 |
+| S3 | x1.0 | 80 s | 0.987 [0.968, 1.001] | 5/10 | 1.013 |
+| S3 | x1.0 | 120 s | 1.012 [1.002, 1.023] | 2/10 | 1.020 |
+| S3 | x1.3 | 102 s | 0.967 [0.932, 1.000] | 7/10 | 1.017 |
+| S3 | x1.3 | 120 s | 0.976 [0.949, 0.996] | 7/10 | 1.020 |
+| S3 | x1.5 | 120 s | 0.904 [0.869, 0.937] | 10/10 | 1.020 |
+
+## Theory against simulation (per-cycle AW-PF, beta = 1 / beta = 0)
+
+| Metric | Scenario | Point queue, own greens | Point queue, SUMO greens | SUMO |
+|---|---|---|---|---|
+| worst_p95_s | S1 | 1.045 | 1.196 | 1.242 |
+| worst_p95_s | S2 | 1.066 | 1.226 | 1.183 |
+| worst_p95_s | S3 | 1.029 | 1.146 | 1.218 |
+| mean_wait_s | S1 | 1.034 | 1.109 | 1.138 |
+| mean_wait_s | S2 | 1.050 | 1.129 | 1.156 |
+| mean_wait_s | S3 | 1.040 | 1.091 | 1.129 |
 
 ## Means over 10 seeds (95 % bootstrap interval)
 

@@ -5,6 +5,9 @@
 2. Point-queue model: vehicles from the same demand files join a FIFO queue at the stop line and leave
    at the calibrated service rate while their stage is green. Checks vehicle conservation every step
    and gives the theory-level metrics for Webster and AW-PF (no car-following, no start-up loss).
+3. Replay (--replay, after the SUMO runs): the same point-queue model plays, cycle by cycle, the greens that
+   per-cycle AW-PF gave in SUMO (logs/cycles.csv). If its beta ratio then matches SUMO, the gap between
+   step 2 and SUMO comes from the greens the controller chose, not from how the queues discharge.
 """
 import argparse
 import json
@@ -21,6 +24,7 @@ from run_sim import ALL_LANES, load_manifest, load_service_rates, webster_for
 
 FREE_TRAVEL_S = APPROACH_LENGTH_M / SPEED_LIMIT_MPS
 POINT_QUEUE_METHODS = ("webster", "awpf_beta0", "awpf_beta1", "awpf_beta2")
+REPLAY_GROUP, REPLAY_METHODS = "per_cycle", ("awpf_beta0", "awpf_beta1", "awpf_beta2")  # per-cycle AW-PF
 
 
 def check_hand_calculation():
@@ -35,7 +39,9 @@ def check_hand_calculation():
               f"A {got['A']:.0f} s, B {got['B']:.0f} s  (matches)")
 
 
-def point_queue_run(scenario, method, seed, service_rates):
+def point_queue_run(scenario, method, seed, service_rates, replay_greens=None):
+    """One point-queue run. replay_greens: per-cycle greens to play instead of the method's own rule; after the
+    last of them the method's own rule takes over until every measured vehicle has left."""
     manifest = load_manifest(scenario, seed)
     arrivals = sorted((float(r["depart_s"]) + FREE_TRAVEL_S, vid, (r["approach"], int(r["lane"])))
                       for vid, r in manifest.items())
@@ -46,13 +52,15 @@ def point_queue_run(scenario, method, seed, service_rates):
     credit = {lane: 0.0 for lane in ALL_LANES}
     departures, max_queue = {}, {lane: 0 for lane in ALL_LANES}
     pending, time_left, active_stage = [], 0.0, None
-    next_arrival, served = 0, 0
+    next_arrival, served, cycle_index, played = 0, 0, 0, []
     measured = {vid for vid, r in manifest.items() if MEASURE_START_S <= float(r["depart_s"]) < MEASURE_END_S}
     t = 0.0
     while t < HARD_STOP_S:
         if time_left <= 1e-9:
             if not pending:
-                if beta is None:
+                if replay_greens and cycle_index < len(replay_greens):
+                    greens = replay_greens[cycle_index]
+                elif beta is None:
                     greens = dict(webster_greens)
                 else:
                     workloads = {lane: lane_workload_s(len(queues[lane]), len(recent[lane]) / ARRIVAL_WINDOW_S,
@@ -60,6 +68,9 @@ def point_queue_run(scenario, method, seed, service_rates):
                                                        service_rates[lane[1]], cycle_s, beta)
                                  for lane in ALL_LANES}
                     greens = split_greens(stage_weights(workloads, STAGE_LANES), cycle_s)
+                cycle_index += 1
+                if MEASURE_START_S <= t < MEASURE_END_S:
+                    played.append(greens)
                 for stage in STAGES:
                     pending += [(stage, greens[stage]), (None, YELLOW_S), (None, ALL_RED_S)]
             active_stage, time_left = pending.pop(0)
@@ -98,19 +109,36 @@ def point_queue_run(scenario, method, seed, service_rates):
     worst, group, _ = worst_movement_p95(vehicles, scenario)
     return dict(scenario=scenario, method=method, seed=seed, mean_wait_s=mean_wait(vehicles),
                 worst_p95_s=worst, worst_group=group, max_queue=max(max_queue.values()),
-                unserved=len(measured - set(departures)))
+                unserved=len(measured - set(departures)),
+                **{f"green_{p}_s": sum(g[p] for g in played) / len(played) for p in STAGES})  # mean per cycle
+
+
+def sumo_greens(cycles, scenario, method, seed):
+    """The complete cycles of one Round 1 SUMO run, in order (a run usually ends in the middle of a cycle)."""
+    run = cycles[(cycles.group == REPLAY_GROUP) & (cycles.scenario == scenario) & (cycles.method == method)
+                 & (cycles.seed == seed)].sort_values("start_s")
+    return run[list(STAGES)].dropna().to_dict("records")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=len(SEEDS))
+    parser.add_argument("--replay", action="store_true", help="play the greens of the Round 1 SUMO runs "
+                                                              "(needs logs/cycles.csv)")
     args = parser.parse_args()
-    check_hand_calculation()
     service_rates = load_service_rates()
-    rows = [point_queue_run(s, m, seed, service_rates)
-            for s in BASE_SCENARIOS for m in POINT_QUEUE_METHODS for seed in SEEDS[:args.seeds]]
+    seeds = SEEDS[:args.seeds]
+    if args.replay:
+        cycles = pd.read_csv(LOG_DIR / "cycles.csv")
+        rows = [point_queue_run(s, m, seed, service_rates, sumo_greens(cycles, s, m, seed))
+                for s in BASE_SCENARIOS for m in REPLAY_METHODS for seed in seeds]
+        out = LOG_DIR / "point_queue_replay.csv"
+    else:
+        check_hand_calculation()
+        rows = [point_queue_run(s, m, seed, service_rates)
+                for s in BASE_SCENARIOS for m in POINT_QUEUE_METHODS for seed in seeds]
+        out = LOG_DIR / "point_queue.csv"
     table = pd.DataFrame(rows)
-    out = LOG_DIR / "point_queue.csv"
     out.parent.mkdir(exist_ok=True)
     table.to_csv(out, index=False)
     print("conservation held at every step of", len(rows), "point-queue runs")

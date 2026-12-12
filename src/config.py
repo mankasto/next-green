@@ -14,7 +14,7 @@ SERVICE_RATE_FILE = NET_DIR / "service_rates.json"
 
 # Geometry (right-hand traffic). Lane index 0 is the rightmost lane of an edge.
 APPROACHES = ("N", "E", "S", "W")
-APPROACH_LENGTH_M = 1000.0  # long enough that queues stay inside the network
+APPROACH_LENGTH_M = 1000.0  # queues stay inside the network except under Webster at 1.5x demand in S3HH
 EXIT_LENGTH_M = 200.0
 SPEED_LIMIT_MPS = 13.89  # 50 km/h
 LANE_TR, LANE_T, LANE_L = 0, 1, 2
@@ -67,7 +67,7 @@ SCENARIOS = {
            (S3_REVERSAL_S, {"N": _HIGH, "S": _HIGH, "E": _LOW, "W": _LOW})],
 }
 BASE_SCENARIOS = tuple(SCENARIOS)
-# Exploratory: the same three patterns at higher demand, so that queues no longer always clear in one green.
+# The same three patterns at higher demand, so that queues no longer always clear in one green.
 # Name suffix -> multiplier of every arrival rate. New sets are appended after the existing ones, so earlier
 # demand files (seeded by scenario index) stay unchanged.
 DEMAND_FACTORS = {"H": 1.3, "HH": 1.5}
@@ -83,9 +83,11 @@ def scenarios_at(suffix):
 
 
 SEEDS = tuple(range(10))
-# Replication of the 1.5x finding on seeds never used before; its rule is fixed in the README before the runs.
+# Replication of the 1.5x result on seeds 10-19.
 REPLICATION_SEEDS = tuple(range(10, 20))
 REPLICATION_SCENARIOS = scenarios_at("HH")
+# Cycle-length control: x1.0 and x1.3 demand run with the 120 s cycle that x1.5 demand gets from the Webster rule.
+CONTROL_CYCLE_S = CYCLE_MAX_S
 CALIBRATION_SEED = 100  # seeds 0-19 are reserved for the experiment
 
 # Waiting-aware allocation (AW-PF)

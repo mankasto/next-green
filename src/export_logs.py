@@ -15,6 +15,7 @@ import pandas as pd
 from config import LOG_DIR, MEASURE_END_S, MEASURE_START_S, RUNS_DIR
 from demand import manifest_file
 from run_all import GROUPS, all_runs
+from run_sim import run_label
 
 RUN_KEYS = ["scenario", "method", "seed"]
 VEHICLE_KEYS = ["scenario", "seed", "vehicle_id", "approach", "movement", "lane", "depart_s"]
@@ -22,14 +23,14 @@ WAIT_COLUMNS = ["stopped_s", "depart_delay_s"]  # the per-controller values
 VEHICLE_COLUMNS = RUN_KEYS + VEHICLE_KEYS[2:] + WAIT_COLUMNS[::-1]
 
 
-def run_dir(scenario, method, seed):
-    return RUNS_DIR / f"{scenario}_{method}_seed{seed}"
+def run_dir(scenario, method, seed, cycle_s=None):
+    return RUNS_DIR / run_label(scenario, method, seed, cycle_s)
 
 
-def measured_vehicles(scenario, method, seed):
+def measured_vehicles(scenario, method, seed, cycle_s=None):
     """Logged waits of the vehicles that entered in the measured hour, joined with their demand record."""
     demand = pd.read_csv(manifest_file(scenario, seed))  # vehicle_id, approach, movement, lane, depart_s
-    logged = pd.read_csv(run_dir(scenario, method, seed) / "vehicles.csv",
+    logged = pd.read_csv(run_dir(scenario, method, seed, cycle_s) / "vehicles.csv",
                          usecols=["vehicle_id", "depart_delay_s", "stopped_s"])
     vehicles = logged.merge(demand, on="vehicle_id")
     in_hour = (vehicles.depart_s >= MEASURE_START_S) & (vehicles.depart_s < MEASURE_END_S)
@@ -45,8 +46,8 @@ def wide_vehicle_table(vehicles, methods):
     return table[order].reset_index().sort_values(["scenario", "seed", "depart_s", "vehicle_id"])
 
 
-def run_record(group, scenario, method, seed):
-    summary = json.loads((run_dir(scenario, method, seed) / "summary.json").read_text())
+def run_record(group, scenario, method, seed, cycle_s=None):
+    summary = json.loads((run_dir(scenario, method, seed, cycle_s) / "summary.json").read_text())
     record = dict(group=group, scenario=scenario, method=method, seed=seed, cycle_s=summary["cycle_s"],
                   end_s=summary["end_s"], measured_vehicles=summary["measured_vehicles"],
                   unserved=summary["measured_unserved"], collisions=summary["collisions"],
@@ -58,14 +59,14 @@ def run_record(group, scenario, method, seed):
 def export_group(group):
     """Write vehicles_<group>.csv; return this group's run records, signal changes and cycle greens."""
     runs, signals, cycles, vehicles = [], [], [], []
-    for scenario, method, seed in all_runs(group):
-        folder = run_dir(scenario, method, seed)
+    for scenario, method, seed, cycle_s in all_runs(group):
+        folder = run_dir(scenario, method, seed, cycle_s)
         keys = dict(group=group, scenario=scenario, method=method, seed=seed)
-        runs.append(run_record(group, scenario, method, seed))
+        runs.append(run_record(group, scenario, method, seed, cycle_s))
         signals.append(pd.read_csv(folder / "signal.csv").assign(**keys))
         if (folder / "cycles.csv").exists():  # actuated control has no cycle plan
             cycles.append(pd.read_csv(folder / "cycles.csv").assign(**keys))
-        vehicles.append(measured_vehicles(scenario, method, seed))
+        vehicles.append(measured_vehicles(scenario, method, seed, cycle_s))
     table = wide_vehicle_table(pd.concat(vehicles), methods=GROUPS[group][1])
     table.to_csv(LOG_DIR / f"vehicles_{group}.csv", index=False)
     print(f"{group}: {len(runs)} runs, {len(table)} vehicles")

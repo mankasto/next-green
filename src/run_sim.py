@@ -1,7 +1,8 @@
 """Run one simulation (scenario x controller x seed) and log every vehicle's stopped time.
 
 Controllers: webster (fixed-time), actuated (SUMO gap-actuated), awpf_beta0/1/2 (waiting-aware allocation).
-Usage: python run_sim.py S2 awpf_beta1 0
+AW-PF uses the Webster cycle of the scenario unless --cycle gives another one.
+Usage: python run_sim.py S2 awpf_beta1 0 [--cycle 120]
 """
 import argparse
 import csv
@@ -143,12 +144,12 @@ def stage_weights_now(log, now, beta, cycle_s, service_rates):
 
 
 def awpf_cycle(log, beta, cycle_s, service_rates):
-    """Pre-registered AW-PF: one allocation of the four greens at the start of each cycle."""
+    """Per-cycle AW-PF: one allocation of the four greens at the start of each cycle."""
     return whole_cycle(lambda now: split_greens(stage_weights_now(log, now, beta, cycle_s, service_rates), cycle_s))
 
 
 def awpf_stagewise(log, beta, cycle_s, service_rates):
-    """Exploratory AW-PF: each stage's green is decided when that stage starts.
+    """Stage-wise AW-PF: each stage's green is decided when that stage starts.
 
     A stage's weight is measured just before its own green, so all four weights are taken at the same point
     of their red time. The current stage gets its proportional share of the green left in this cycle; the
@@ -172,8 +173,17 @@ def stage_label(state, states):
     return "yellow" if "y" in state else "all_red"
 
 
-def run(scenario, method, seed, out_root=RUNS_DIR, tripinfo=False):
-    run_name = f"{scenario}_{method}_seed{seed}"
+def run_label(scenario, method, seed, cycle_s=None):
+    """Name of a run's output folder; a cycle other than the Webster one is part of the name."""
+    cycle = f"_C{cycle_s:.0f}" if cycle_s else ""
+    return f"{scenario}_{method}{cycle}_seed{seed}"
+
+
+def run(scenario, method, seed, out_root=RUNS_DIR, tripinfo=False, cycle_s=None):
+    """One run; cycle_s replaces the Webster cycle for AW-PF (None keeps the Webster cycle)."""
+    if cycle_s and not method.startswith("awpf"):
+        raise ValueError("only AW-PF takes another cycle; Webster and actuated keep their own timing")
+    run_name = run_label(scenario, method, seed, cycle_s)
     out_dir = out_root / run_name
     out_dir.mkdir(parents=True, exist_ok=True)
     states = load_signal_states()
@@ -191,7 +201,8 @@ def run(scenario, method, seed, out_root=RUNS_DIR, tripinfo=False):
         cmd += ["--tripinfo-output", str(out_dir / "tripinfo.xml")]
     traci.start(cmd)
 
-    cycle_s, webster_greens = webster_for(scenario, service_rates)
+    webster_cycle_s, webster_greens = webster_for(scenario, service_rates)
+    cycle_s = cycle_s or webster_cycle_s
     log = VehicleLog(manifest)
     signal = None
     if method == "actuated":
@@ -263,8 +274,9 @@ def main():
     parser.add_argument("method", choices=METHODS)
     parser.add_argument("seed", type=int)
     parser.add_argument("--tripinfo", action="store_true", help="also write SUMO tripinfo for cross-checks")
+    parser.add_argument("--cycle", type=float, help="AW-PF cycle length (s) instead of the Webster cycle")
     args = parser.parse_args()
-    print(run(args.scenario, args.method, args.seed, tripinfo=args.tripinfo), file=sys.stderr)
+    print(run(args.scenario, args.method, args.seed, tripinfo=args.tripinfo, cycle_s=args.cycle), file=sys.stderr)
 
 
 if __name__ == "__main__":

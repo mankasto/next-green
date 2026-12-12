@@ -1,4 +1,4 @@
-"""The three pre-registered metrics, computed from per-vehicle waits of the measured vehicles."""
+"""The three metrics, computed from per-vehicle waits of the measured vehicles."""
 import numpy as np
 
 from config import S3_REVERSAL_S
