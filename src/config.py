@@ -14,7 +14,9 @@ SERVICE_RATE_FILE = NET_DIR / "service_rates.json"
 
 # Geometry (right-hand traffic). Lane index 0 is the rightmost lane of an edge.
 APPROACHES = ("N", "E", "S", "W")
-APPROACH_LENGTH_M = 1000.0  # queues stay inside the network except under Webster at 1.5x demand in S3HH
+# Queues stay inside the network except at 1.5x demand: under Webster in S3HH,
+# and briefly under actuated control in S2HH (one seed).
+APPROACH_LENGTH_M = 1000.0
 EXIT_LENGTH_M = 200.0
 SPEED_LIMIT_MPS = 13.89  # 50 km/h
 LANE_TR, LANE_T, LANE_L = 0, 1, 2
